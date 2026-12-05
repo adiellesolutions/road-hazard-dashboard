@@ -2,7 +2,6 @@
 
 import {
   useEffect,
-  useRef,
 } from "react";
 
 import {
@@ -11,44 +10,52 @@ import {
   Popup,
   TileLayer,
   useMap,
-  useMapEvents,
 } from "react-leaflet";
 
 import L from "leaflet";
 
 import {
   Detection,
+  HazardType,
 } from "@/types/detection";
 
 
 interface HazardMapProps {
   detections: Detection[];
-
-  selectable?: boolean;
-
-  selectedPosition?: {
-    latitude: number;
-    longitude: number;
-  } | null;
-
-  onLocationSelect?: (
-    latitude: number,
-    longitude: number
-  ) => void;
-
-  focusDetectionId?: string | null;
-
-  focusRequestKey?: number;
 }
 
 
+
 /* =========================================================
-   CUSTOM HAZARD MARKER
+   HAZARD MARKER COLORS
 ========================================================= */
 
-const hazardMarker =
-  L.divIcon({
+const hazardColors: Record<HazardType, string> = {
+  "Alligator Cracking": "#EF4444",
+  "Bleeding": "#F97316",
+  "Block Cracking": "#EAB308",
+  "Corrugation and Shoving": "#84CC16",
+  "Depression": "#22C55E",
+  "Joint Reflection Cracking": "#14B8A6",
+  "Longitudinal Cracking": "#06B6D4",
+  "Patching": "#3B82F6",
+  "Potholes": "#6366F1",
+  "Raveling": "#8B5CF6",
+  "Rutting": "#A855F7",
+  "Slippage Cracking": "#D946EF",
+  "Stripping": "#EC4899",
+  "Transverse Cracking": "#64748B",
+};
 
+
+/* =========================================================
+   CREATE CUSTOM HAZARD MARKER
+========================================================= */
+
+const createHazardMarker = (hazardType: HazardType) => {
+  const color = hazardColors[hazardType] || "#22D3EE";
+
+  return L.divIcon({
     className: "",
 
     html: `
@@ -57,118 +64,18 @@ const hazardMarker =
           width: 18px;
           height: 18px;
           border-radius: 50%;
-          background: #22d3ee;
+          background: ${color};
           border: 3px solid white;
-          box-shadow:
-            0 0 0 3px
-            rgba(
-              34,
-              211,
-              238,
-              0.25
-            );
+          box-shadow: 0 0 0 3px ${color}40;
         "
       ></div>
     `,
 
-    iconSize: [
-      18,
-      18,
-    ],
-
-    iconAnchor: [
-      9,
-      9,
-    ],
-
-    popupAnchor: [
-      0,
-      -12,
-    ],
+    iconSize: [18, 18],
+    iconAnchor: [9, 9],
+    popupAnchor: [0, -12],
   });
-
-
-/* =========================================================
-   SELECTED LOCATION MARKER
-========================================================= */
-
-const selectedMarker =
-  L.divIcon({
-
-    className: "",
-
-    html: `
-      <div
-        style="
-          width: 22px;
-          height: 22px;
-          border-radius: 50%;
-          background: #facc15;
-          border: 4px solid white;
-          box-shadow:
-            0 0 0 4px
-            rgba(
-              250,
-              204,
-              21,
-              0.35
-            );
-        "
-      ></div>
-    `,
-
-    iconSize: [
-      22,
-      22,
-    ],
-
-    iconAnchor: [
-      11,
-      11,
-    ],
-
-    popupAnchor: [
-      0,
-      -14,
-    ],
-  });
-
-
-/* =========================================================
-   MAP CLICK LOCATION PICKER
-========================================================= */
-
-function MapLocationPicker({
-  enabled,
-  onLocationSelect,
-}: {
-  enabled: boolean;
-  onLocationSelect?: (
-    latitude: number,
-    longitude: number
-  ) => void;
-}) {
-
-  useMapEvents({
-
-    click(event) {
-
-      if (!enabled) {
-        return;
-      }
-
-      onLocationSelect?.(
-        event.latlng.lat,
-        event.latlng.lng
-      );
-
-    },
-
-  });
-
-
-  return null;
-}
+};
 
 
 /* =========================================================
@@ -351,238 +258,11 @@ function FitDetectionBounds({
 
 
 /* =========================================================
-   DETECTION MARKER
-   Can be focused from the Detection Logs table.
-========================================================= */
-
-function DetectionMarker({
-  detection,
-  focused,
-  focusRequestKey,
-}: {
-  detection: Detection;
-  focused: boolean;
-  focusRequestKey: number;
-}) {
-
-  const map =
-    useMap();
-
-  const markerRef =
-    useRef<L.Marker | null>(
-      null
-    );
-
-  const latitude =
-    Number(
-      detection.latitude
-    );
-
-  const longitude =
-    Number(
-      detection.longitude
-    );
-
-  useEffect(() => {
-
-    if (!focused) {
-      return;
-    }
-
-    map.flyTo(
-      [
-        latitude,
-        longitude,
-      ],
-      Math.max(
-        map.getZoom(),
-        17
-      ),
-      {
-        duration: 0.6,
-      }
-    );
-
-    const timer =
-      window.setTimeout(
-        () => {
-          markerRef.current?.openPopup();
-        },
-        450
-      );
-
-    return () =>
-      window.clearTimeout(
-        timer
-      );
-
-  }, [
-    focused,
-    focusRequestKey,
-    latitude,
-    longitude,
-    map,
-  ]);
-
-  return (
-
-    <Marker
-      ref={
-        markerRef
-      }
-      position={[
-        latitude,
-        longitude,
-      ]}
-      icon={
-        hazardMarker
-      }
-    >
-
-      <Popup
-        maxWidth={
-          320
-        }
-      >
-
-        <div
-          style={{
-            width:
-              "250px",
-          }}
-        >
-
-          {detection.image_url && (
-
-            <a
-              href={
-                detection.image_url
-              }
-              target="_blank"
-              rel="noreferrer"
-              style={{
-                display:
-                  "block",
-                marginBottom:
-                  "10px",
-              }}
-            >
-
-              <img
-                src={
-                  detection.image_url
-                }
-                alt={
-                  detection.hazard_type
-                }
-                style={{
-                  display:
-                    "block",
-                  width:
-                    "100%",
-                  height:
-                    "140px",
-                  objectFit:
-                    "cover",
-                  borderRadius:
-                    "6px",
-                }}
-              />
-
-            </a>
-
-          )}
-
-          <strong
-            style={{
-              fontSize:
-                "14px",
-            }}
-          >
-            {
-              detection.hazard_type
-            }
-          </strong>
-
-          <div
-            style={{
-              marginTop:
-                "6px",
-              fontSize:
-                "12px",
-              lineHeight:
-                "1.6",
-            }}
-          >
-
-            {detection.test_sessions && (
-
-              <>
-                Trial:{" "}
-                <strong>
-                  {
-                    detection
-                      .test_sessions
-                      .trial_number
-                  }
-                </strong>
-                <br />
-              </>
-
-            )}
-
-            {detection.confidence != null && (
-
-              <>
-                Confidence:{" "}
-                {
-                  (
-                    detection.confidence *
-                    100
-                  ).toFixed(1)
-                }
-                %
-                <br />
-              </>
-
-            )}
-
-            Latitude:{" "}
-            {latitude.toFixed(6)}
-            <br />
-
-            Longitude:{" "}
-            {longitude.toFixed(6)}
-            <br />
-
-            Detected:{" "}
-            {new Date(
-              detection.created_at
-            ).toLocaleString()}
-
-          </div>
-
-        </div>
-
-      </Popup>
-
-    </Marker>
-
-  );
-}
-
-
-/* =========================================================
    MAIN MAP
 ========================================================= */
 
 export default function HazardMap({
   detections,
-  selectable = false,
-  selectedPosition = null,
-  onLocationSelect,
-  focusDetectionId = null,
-  focusRequestKey = 0,
 }: HazardMapProps) {
 
   const locatedDetections =
@@ -597,14 +277,7 @@ export default function HazardMap({
   const center:
     [number, number] =
 
-    selectedPosition
-
-      ? [
-          selectedPosition.latitude,
-          selectedPosition.longitude,
-        ]
-
-      : locatedDetections.length > 0
+    locatedDetections.length > 0
 
       ? [
           Number(
@@ -666,11 +339,6 @@ export default function HazardMap({
 
           minHeight:
             "400px",
-
-          cursor:
-            selectable
-              ? "crosshair"
-              : "grab",
         }}
       >
 
@@ -690,93 +358,185 @@ export default function HazardMap({
         />
 
 
-        <MapLocationPicker
-          enabled={
-            selectable
-          }
-          onLocationSelect={
-            onLocationSelect
-          }
-        />
-
-
         {locatedDetections.map(
           (detection) => (
 
-            <DetectionMarker
+            <Marker
               key={
                 detection.id
               }
-              detection={
-                detection
+              position={[
+                Number(
+                  detection.latitude
+                ),
+
+                Number(
+                  detection.longitude
+                ),
+              ]}
+              icon={
+                createHazardMarker(detection.hazard_type)
               }
-              focused={
-                focusDetectionId ===
-                detection.id
-              }
-              focusRequestKey={
-                focusRequestKey
-              }
-            />
+            >
 
-          )
-        )}
-
-
-        {selectedPosition && (
-
-          <Marker
-            position={[
-              selectedPosition.latitude,
-              selectedPosition.longitude,
-            ]}
-            icon={
-              selectedMarker
-            }
-          >
-
-            <Popup>
-
-              <div
-                style={{
-                  fontSize:
-                    "12px",
-
-                  lineHeight:
-                    "1.6",
-                }}
+              <Popup
+                maxWidth={
+                  320
+                }
               >
 
-                <strong>
-                  Selected Location
-                </strong>
+                <div
+                  style={{
+                    width:
+                      "250px",
+                  }}
+                >
 
-                <br />
+                  {/* ==============================
+                      DETECTION IMAGE
+                  =============================== */}
 
-                Latitude:{" "}
+                  {detection.image_url && (
 
-                {
-                  selectedPosition
-                    .latitude
-                    .toFixed(6)
-                }
+                    <a
+                      href={
+                        detection.image_url
+                      }
+                      target="_blank"
+                      rel="noreferrer"
+                      style={{
+                        display:
+                          "block",
 
-                <br />
+                        marginBottom:
+                          "10px",
+                      }}
+                    >
 
-                Longitude:{" "}
+                      <img
+                        src={
+                          detection.image_url
+                        }
+                        alt={
+                          detection.hazard_type
+                        }
+                        style={{
+                          display:
+                            "block",
 
-                {
-                  selectedPosition
-                    .longitude
-                    .toFixed(6)
-                }
+                          width:
+                            "100%",
 
-              </div>
+                          height:
+                            "140px",
 
-            </Popup>
+                          objectFit:
+                            "cover",
 
-          </Marker>
+                          borderRadius:
+                            "6px",
+                        }}
+                      />
 
+                    </a>
+
+                  )}
+
+
+                  <strong
+                    style={{
+                      fontSize:
+                        "14px",
+                    }}
+                  >
+                    {
+                      detection.hazard_type
+                    }
+                  </strong>
+
+
+                  <div
+                    style={{
+                      marginTop:
+                        "6px",
+
+                      fontSize:
+                        "12px",
+
+                      lineHeight:
+                        "1.6",
+                    }}
+                  >
+
+                    {detection.test_sessions && (
+
+                      <>
+
+                        Trial:{" "}
+
+                        <strong>
+
+                          {
+                            detection
+                              .test_sessions
+                              .trial_number
+                          }
+
+                        </strong>
+
+                        <br />
+
+                      </>
+
+                    )}
+
+
+                    Confidence:{" "}
+
+                    {(
+                      detection.confidence
+                      *
+                      100
+                    ).toFixed(1)}
+
+                    %
+
+                    <br />
+
+
+                    Latitude:{" "}
+
+                    {Number(
+                      detection.latitude
+                    ).toFixed(6)}
+
+                    <br />
+
+
+                    Longitude:{" "}
+
+                    {Number(
+                      detection.longitude
+                    ).toFixed(6)}
+
+                    <br />
+
+
+                    Detected:{" "}
+
+                    {new Date(
+                      detection.created_at
+                    ).toLocaleString()}
+
+                  </div>
+
+                </div>
+
+              </Popup>
+
+            </Marker>
+
+          )
         )}
 
       </MapContainer>
